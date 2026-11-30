@@ -1125,6 +1125,17 @@ class Map(Base):
     # When this row was last written by sync_maps
     synced_at: Mapped[datetime] = mapped_column(DateTime)
 
+    # High-res tile pyramid mirrored by sync_map_tiles — null when the build has
+    # no matching source map, in which case the 2k image_key is the fallback.
+    # Tiles live at {tiles_prefix}/{z}/{x}/{y}.webp, one pyramid per source
+    # label shared by every build mapped to it; zoom 3 lines up pixel-for-pixel
+    # with the 2k minimap, so the existing projection scales by 2**z / 8.
+    tile_source: Mapped[str | None] = mapped_column(String(30))   # e.g. 'fortnite.gg'
+    tile_label: Mapped[str | None] = mapped_column(String(20))    # source's own version label, e.g. '41.20'
+    tiles_prefix: Mapped[str | None] = mapped_column(String(300))
+    tile_max_zoom: Mapped[int | None] = mapped_column(Integer)
+    tiles_synced_at: Mapped[datetime | None] = mapped_column(DateTime)
+
     __table_args__ = (
         Index('idx_map_build', 'build_major', 'build_minor'),
     )
