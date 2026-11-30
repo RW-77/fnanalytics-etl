@@ -828,6 +828,10 @@ class ShotAttemptEvent(Base):
     weapon_id: Mapped[str | None] = mapped_column(String(200), default=None)
     direct_hit: Mapped[bool] = mapped_column(Boolean)
     passing_distance: Mapped[float] = mapped_column(Float)
+    # Shooter → recipient (cm): to the hit point for a direct hit, to the
+    # recipient's position for a miss. None when a direct hit's shooter has no
+    # trusted position at the shot time.
+    distance: Mapped[float | None] = mapped_column(Float, default=None)
 
     # Relationships
     match: Mapped["Match"] = relationship(back_populates="shot_attempt_events")
@@ -838,6 +842,7 @@ class ShotAttemptEvent(Base):
         Index('idx_shotatt_recipient', 'recipient_id'),
         Index('idx_shotatt_weapon', 'weapon_id'),
         Index('idx_shotatt_time', 'game_time_seconds'),
+        Index('idx_shotatt_distance', 'distance'),
     )
 
     def __repr__(self):

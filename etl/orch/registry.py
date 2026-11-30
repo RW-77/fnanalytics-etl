@@ -82,7 +82,7 @@ STATS: dict[str, RelationalStat] = {
             load_damage_contribution_events,
         ),
         RelationalStat("assists", 2, parse_assists, load_assist_events),
-        RelationalStat("shot_attempts", 2, parse_shot_attempts, load_shot_attempt_events),
+        RelationalStat("shot_attempts", 3, parse_shot_attempts, load_shot_attempt_events),
         RelationalStat("reboots", 1, parse_reboots, load_reboot_events),
         RelationalStat("revives", 1, parse_revives, load_revive_events),
         RelationalStat("builds_placed", 1, parse_builds_placed, load_builds_placed),

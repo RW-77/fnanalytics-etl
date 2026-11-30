@@ -713,6 +713,8 @@ def load_shot_attempt_events(shot_attempts: list[dict], ctx: LoadContext) -> int
               it hit a build/terrain while aimed at them
             - passing_distance (float): Perpendicular distance from the
               recipient's hitbox centre to the bullet path (0 for a direct hit)
+            - distance (float | None): Shooter → recipient (hit point for a
+              direct hit, recipient position for a miss)
         match_id: The match these events belong to
         player_id_map: epic_id -> MatchPlayer.id, from load_match_players()
         session: SQLAlchemy session
@@ -757,6 +759,7 @@ def load_shot_attempt_events(shot_attempts: list[dict], ctx: LoadContext) -> int
             "weapon_id": event.get("weapon_id"),
             "direct_hit": event["direct_hit"],
             "passing_distance": event["passing_distance"],
+            "distance": event.get("distance"),
         })
 
     session.execute(insert(ShotAttemptEvent), records)

@@ -89,6 +89,7 @@ def parse_shot_attempts(
             if recipient_id in eligible and team_of.get(recipient_id) != actor_team:
                 actor_pos = index.position_at(ts, actor_id, max_gap)
                 ap = actor_pos.location if actor_pos else None
+                hit = se["location"]
                 attempts.append({
                     "match_id": raw.match_id,
                     "timestamp": ts,
@@ -98,12 +99,17 @@ def parse_shot_attempts(
                     "weapon_id": weapon_id,
                     "direct_hit": True,
                     "passing_distance": 0.0,
+                    # Shooter → where the bullet struck the recipient; None when
+                    # the shooter has no trusted position at the shot time.
+                    "distance": (
+                        math.dist(ap, (hit["x"], hit["y"], hit["z"])) if ap else None
+                    ),
                     "ax": ap[0] if ap else None,
                     "ay": ap[1] if ap else None,
                     "az": ap[2] if ap else None,
-                    "rx": se["location"]["x"],
-                    "ry": se["location"]["y"],
-                    "rz": se["location"]["z"],
+                    "rx": hit["x"],
+                    "ry": hit["y"],
+                    "rz": hit["z"],
                 })
             continue
 
@@ -171,6 +177,8 @@ def parse_shot_attempts(
                 "weapon_id": weapon_id,
                 "direct_hit": False,
                 "passing_distance": best_passing,
+                # Shooter → the intended recipient's position.
+                "distance": best_dist,
                 "ax": p_actor[0],
                 "ay": p_actor[1],
                 "az": p_actor[2],
