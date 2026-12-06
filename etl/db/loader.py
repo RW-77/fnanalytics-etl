@@ -341,9 +341,10 @@ def load_elimination_events(elim_events: list[dict], ctx: LoadContext) -> int:
             - actor_id (str): Eliminator's Epic ID
             - recipient_id (str): Victim's Epic ID
             - weapon_id (str): Weapon identifier
-            - ax, ay, az (float): Actor's 3D coordinates
+            - ax, ay, az (float | None): Actor's 3D coordinates (None when unknown)
             - rx, ry, rz (float): Recipient's 3D coordinates
-            - distance (float): Distance between actors
+            - distance (float | None): Distance between actors (None when the
+              actor's position is unknown)
             - zone (int): Storm zone number
         match_id: The match these events belong to
         session: SQLAlchemy session
@@ -418,7 +419,9 @@ def load_knock_events(knock_events: list[dict], ctx: LoadContext) -> int:
             - recipient_id (str): Knocked player's Epic ID
             - gun_type (int | None): The log's gun category
             - ax, ay, az / rx, ry, rz (float): Actor / recipient coordinates
-            - distance (float): Distance between them
+              (actor's are None when unknown)
+            - distance (float | None): Distance between them (None when the
+              actor's position is unknown)
             - zone (int): Storm zone number
         ctx: LoadContext carrying match_id, player_id_map, and session
 

@@ -16,6 +16,20 @@ def _is_ranged_weapon(weapon_id: str) -> bool:
     return "pickaxe" not in (weapon_id or "").lower()
 
 
+def _shooter_position(se, index, actor_id, max_gap):
+    """The shooter's (x, y, z) when ``se`` was fired, or None.
+
+    The event's own ``instigatorLocation`` is the shooter's exact position at
+    the shot, so it comes first. The movement-sample lookup (interpolated,
+    within ``max_gap``) is only a fallback for events that lack it.
+    """
+    loc = se.get("instigatorLocation")
+    if loc is not None:
+        return (loc["x"], loc["y"], loc["z"])
+    pos = index.position_at(se["timestamp"], actor_id, max_gap)
+    return pos.location if pos is not None else None
+
+
 def _ray_sphere_entry(origin, direction, center, radius, max_t):
     """Distance along a UNIT-direction ray to where it first enters a sphere,
     or None if it never enters within ``max_t``.
@@ -57,8 +71,12 @@ def parse_shot_attempts(
       impact point were occluded (no line of sight) and don't count.
     - Shots with no such opponent are strays and are dropped.
 
-    Positions come from :class:`PlayerPositionIndex`, so eliminated players and
-    candidates without a trustworthy position at the shot time are skipped.
+    The shooter's position is the event's ``instigatorLocation``, falling back
+    to :class:`PlayerPositionIndex`. A direct hit is kept even when neither
+    gives a position (its distance and shooter coordinates are then null); a
+    miss needs one, since the ray can't be traced without an origin. Candidate
+    positions come from the index, so eliminated players and candidates without
+    a trustworthy position at the shot time are skipped.
     Knocked (DBNO) players are still valid targets — they remain "alive" in the
     index until their actual elimination.
     """
@@ -87,8 +105,7 @@ def parse_shot_attempts(
         if se["hitPlayer"]:
             recipient_id = se["hitEpicId"]
             if recipient_id in eligible and team_of.get(recipient_id) != actor_team:
-                actor_pos = index.position_at(ts, actor_id, max_gap)
-                ap = actor_pos.location if actor_pos else None
+                ap = _shooter_position(se, index, actor_id, max_gap)
                 hit = se["location"]
                 attempts.append({
                     "match_id": raw.match_id,
@@ -100,7 +117,7 @@ def parse_shot_attempts(
                     "direct_hit": True,
                     "passing_distance": 0.0,
                     # Shooter → where the bullet struck the recipient; None when
-                    # the shooter has no trusted position at the shot time.
+                    # the shooter's position is unknown.
                     "distance": (
                         math.dist(ap, (hit["x"], hit["y"], hit["z"])) if ap else None
                     ),
@@ -114,10 +131,9 @@ def parse_shot_attempts(
             continue
 
         # --- Missed shot: ray-test exposed opponents in front of the impact. ---
-        actor_pos = index.position_at(ts, actor_id, max_gap)
-        if actor_pos is None:
-            continue  # can't locate the shooter -> can't reason about the ray
-        p_actor = actor_pos.location
+        p_actor = _shooter_position(se, index, actor_id, max_gap)
+        if p_actor is None:
+            continue  # no shot origin -> can't trace the ray to a target
 
         loc = se["location"]
         p_hit = (loc["x"], loc["y"], loc["z"])
