@@ -516,6 +516,9 @@ class DamageDealtEvent(Base):
         Index('idx_damage_zone', 'zone'),
         Index('idx_damage_distance', 'distance'),
         Index('idx_damage_time', 'game_time_seconds'),
+        # Covers the website's per-match time-window stat queries (index-only).
+        Index('idx_damage_match_time', 'match_id', 'game_time_seconds',
+              postgresql_include=['actor_id', 'recipient_id', 'distance', 'damage_amount', 'weapon_type']),
     )
 
     def __repr__(self):
@@ -545,13 +548,15 @@ class EliminationEvent(Base):
     weapon_type: Mapped[str | None] = mapped_column(String(100), default=None)
 
     # Positions
-    actor_x: Mapped[float] = mapped_column(Float)
-    actor_y: Mapped[float] = mapped_column(Float)
-    actor_z: Mapped[float] = mapped_column(Float)
+    # Null when the credited player's position is unknown (e.g. a storm, fall
+    # or bleed-out finish credited to a player who had already died).
+    actor_x: Mapped[float | None] = mapped_column(Float, default=None)
+    actor_y: Mapped[float | None] = mapped_column(Float, default=None)
+    actor_z: Mapped[float | None] = mapped_column(Float, default=None)
     recipient_x: Mapped[float] = mapped_column(Float)
     recipient_y: Mapped[float] = mapped_column(Float)
     recipient_z: Mapped[float] = mapped_column(Float)
-    distance: Mapped[float] = mapped_column(Float)
+    distance: Mapped[float | None] = mapped_column(Float, default=None)
 
     zone: Mapped[int] = mapped_column(Integer)
 
@@ -598,13 +603,15 @@ class KnockEvent(Base):
     gun_type: Mapped[int | None] = mapped_column(Integer, default=None)
 
     # Positions
-    actor_x: Mapped[float] = mapped_column(Float)
-    actor_y: Mapped[float] = mapped_column(Float)
-    actor_z: Mapped[float] = mapped_column(Float)
+    # Null when the credited player's position is unknown (e.g. a storm, fall
+    # or bleed-out finish credited to a player who had already died).
+    actor_x: Mapped[float | None] = mapped_column(Float, default=None)
+    actor_y: Mapped[float | None] = mapped_column(Float, default=None)
+    actor_z: Mapped[float | None] = mapped_column(Float, default=None)
     recipient_x: Mapped[float] = mapped_column(Float)
     recipient_y: Mapped[float] = mapped_column(Float)
     recipient_z: Mapped[float] = mapped_column(Float)
-    distance: Mapped[float] = mapped_column(Float)
+    distance: Mapped[float | None] = mapped_column(Float, default=None)
 
     zone: Mapped[int] = mapped_column(Integer)
 
@@ -691,7 +698,9 @@ class FireWeaponEvent(Base):
         Index("idx_fwe_actor", "actor_id"),
         Index("idx_fwe_hit_player", "hit_player_id"),
         Index("idx_fwe_weapon", "weapon_id"),
-        Index("idx_fwe_time", "game_time_seconds"),
+        # Covers the website's per-match time-window stat queries (index-only).
+        Index("idx_fwe_match_time", "match_id", "game_time_seconds",
+              postgresql_include=["actor_id", "harvest", "distance"]),
         Index("idx_fwe_zone", "zone"),
     )
 
@@ -842,6 +851,9 @@ class ShotAttemptEvent(Base):
         Index('idx_shotatt_recipient', 'recipient_id'),
         Index('idx_shotatt_weapon', 'weapon_id'),
         Index('idx_shotatt_time', 'game_time_seconds'),
+        # Covers the website's per-match time-window stat queries (index-only).
+        Index('idx_shotatt_match_time', 'match_id', 'game_time_seconds',
+              postgresql_include=['actor_id', 'direct_hit']),
         Index('idx_shotatt_distance', 'distance'),
     )
 
@@ -982,7 +994,9 @@ class BuildPlacedEvent(Base):
         Index('idx_buildplaced_match', 'match_id'),
         Index('idx_buildplaced_builder', 'builder_id'),
         Index('idx_buildplaced_type', 'build_type'),
-        Index('idx_buildplaced_time', 'game_time_seconds'),
+        # Covers the website's per-match time-window stat queries (index-only).
+        Index('idx_buildplaced_match_time', 'match_id', 'game_time_seconds',
+              postgresql_include=['builder_id']),
     )
 
     def __repr__(self):
