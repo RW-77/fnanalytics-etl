@@ -72,8 +72,10 @@ STATS: dict[str, RelationalStat] = {
         # v3: fall back to nominal `damage` on older logs that leave
         # `actualDamage` unpopulated (0), so those matches aren't zeroed out.
         RelationalStat("damage", 3, parse_damage_dealt, load_damage_events),
-        RelationalStat("elims", 1, parse_elims, load_elimination_events),
-        RelationalStat("knocks", 1, parse_opponent_knocks, load_knock_events),
+        # elims/knocks v2: keep events whose credited player has no known
+        # position (null actor coordinates and distance) instead of dropping them.
+        RelationalStat("elims", 2, parse_elims, load_elimination_events),
+        RelationalStat("knocks", 2, parse_opponent_knocks, load_knock_events),
         RelationalStat("shots", 1, parse_shots, load_shot_events),
         RelationalStat(
             "damage_contribution",
@@ -82,7 +84,9 @@ STATS: dict[str, RelationalStat] = {
             load_damage_contribution_events,
         ),
         RelationalStat("assists", 2, parse_assists, load_assist_events),
-        RelationalStat("shot_attempts", 3, parse_shot_attempts, load_shot_attempt_events),
+        # shot_attempts v4: the shooter's position is the fire event's own
+        # instigatorLocation, with the movement-sample lookup as fallback.
+        RelationalStat("shot_attempts", 4, parse_shot_attempts, load_shot_attempt_events),
         RelationalStat("reboots", 1, parse_reboots, load_reboot_events),
         RelationalStat("revives", 1, parse_revives, load_revive_events),
         RelationalStat("builds_placed", 1, parse_builds_placed, load_builds_placed),

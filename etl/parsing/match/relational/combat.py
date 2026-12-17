@@ -1,3 +1,5 @@
+import math
+
 import numpy as np
 
 from etl.types import RawMatchData
@@ -19,6 +21,22 @@ def calculate_distances(
     r_arr = np.array([c[1] for c in coords_pairs], dtype=np.float32).reshape(-1, 3)
     diff = a_arr - r_arr
     return np.sqrt(np.sum(diff**2, axis=1))
+
+
+def _actor_position(event, index, actor_id, max_gap):
+    """The credited player's (x, y, z) at an elim or knock, or None.
+
+    The event's ``playerLocation`` comes first, then the movement-sample lookup.
+    Both can be missing, most often when the credit goes to a player who had
+    already died (the victim was finished by storm, a fall or bleed-out after
+    their last damage). The event is still a real elim/knock, so callers keep
+    it with null actor coordinates and distance rather than dropping it.
+    """
+    loc = event.get("playerLocation")
+    if loc is not None:
+        return (loc["x"], loc["y"], loc["z"])
+    pos = index.position_at(event["timestamp"], actor_id, max_gap)
+    return pos.location if pos is not None else None
 
 
 def parse_elims(raw: RawMatchData, *, max_gap: int = 600_000):
@@ -49,7 +67,6 @@ def parse_elims(raw: RawMatchData, *, max_gap: int = 600_000):
     ]
 
     enriched_elim_events = []
-    coord_pairs = []
 
     for ee in non_self_elims:
         actor_id = ee["epicId"]
@@ -62,21 +79,10 @@ def parse_elims(raw: RawMatchData, *, max_gap: int = 600_000):
         weapon_id = "WID_Assault_FirePetal_Fast_Athena_UC"
         gun_type = ee["gunType"]
 
-        actor_loc = ee.get("playerLocation")
-        # key "playerLocation" is not guaranteed to exist for storm eliminations
-        if actor_loc is None:
-            pos = index.position_at(ts, actor_id, max_gap)
-            if pos is None:
-                continue
-            actor_loc = {"x": pos.location[0], "y": pos.location[1], "z": pos.location[2]}
-
+        ap = _actor_position(ee, index, actor_id, max_gap)
         # key "targetLocation" should always exist
         recipient_loc = ee["targetLocation"]
-
-        coord_pairs.append((
-            (actor_loc["x"], actor_loc["y"], actor_loc["z"]),
-            (recipient_loc["x"], recipient_loc["y"], recipient_loc["z"])
-        ))
+        rp = (recipient_loc["x"], recipient_loc["y"], recipient_loc["z"])
 
         enriched_elim_events.append({
             "timestamp": ts,
@@ -85,17 +91,14 @@ def parse_elims(raw: RawMatchData, *, max_gap: int = 600_000):
             "weapon_id": weapon_id,
             "actor_id": actor_id,
             "recipient_id": recipient_id,
-            "ax": actor_loc["x"],
-            "ay": actor_loc["y"],
-            "az": actor_loc["z"],
-            "rx": recipient_loc["x"],
-            "ry": recipient_loc["y"],
-            "rz": recipient_loc["z"],
+            "ax": ap[0] if ap else None,
+            "ay": ap[1] if ap else None,
+            "az": ap[2] if ap else None,
+            "rx": rp[0],
+            "ry": rp[1],
+            "rz": rp[2],
+            "distance": math.dist(ap, rp) if ap else None,
         })
-
-    distances = calculate_distances(coord_pairs)
-    for i, event in enumerate(enriched_elim_events):
-        event["distance"] = float(distances[i])
 
     return enriched_elim_events
 
@@ -128,7 +131,6 @@ def parse_knocks(raw: RawMatchData, *, max_gap: int = 600_000):
     ]
 
     enriched_knock_events = []
-    coord_pairs = []
 
     for ke in non_self_knocks:
         actor_id = ke["epicId"]
@@ -140,21 +142,10 @@ def parse_knocks(raw: RawMatchData, *, max_gap: int = 600_000):
         zone = zone_for_timestamp(ordered_zone_events, ts)
         gun_type = ke.get("gunType")
 
-        actor_loc = ke.get("playerLocation")
-        # key "playerLocation" is not guaranteed to exist for storm knocks
-        if actor_loc is None:
-            pos = index.position_at(ts, actor_id, max_gap)
-            if pos is None:
-                continue
-            actor_loc = {"x": pos.location[0], "y": pos.location[1], "z": pos.location[2]}
-
+        ap = _actor_position(ke, index, actor_id, max_gap)
         # key "targetLocation" should always exist
         recipient_loc = ke["targetLocation"]
-
-        coord_pairs.append((
-            (actor_loc["x"], actor_loc["y"], actor_loc["z"]),
-            (recipient_loc["x"], recipient_loc["y"], recipient_loc["z"])
-        ))
+        rp = (recipient_loc["x"], recipient_loc["y"], recipient_loc["z"])
 
         enriched_knock_events.append({
             "timestamp": ts,
@@ -163,17 +154,14 @@ def parse_knocks(raw: RawMatchData, *, max_gap: int = 600_000):
             "gun_type": gun_type,
             "actor_id": actor_id,
             "recipient_id": recipient_id,
-            "ax": actor_loc["x"],
-            "ay": actor_loc["y"],
-            "az": actor_loc["z"],
-            "rx": recipient_loc["x"],
-            "ry": recipient_loc["y"],
-            "rz": recipient_loc["z"],
+            "ax": ap[0] if ap else None,
+            "ay": ap[1] if ap else None,
+            "az": ap[2] if ap else None,
+            "rx": rp[0],
+            "ry": rp[1],
+            "rz": rp[2],
+            "distance": math.dist(ap, rp) if ap else None,
         })
-
-    distances = calculate_distances(coord_pairs)
-    for i, event in enumerate(enriched_knock_events):
-        event["distance"] = float(distances[i])
 
     return enriched_knock_events
 
